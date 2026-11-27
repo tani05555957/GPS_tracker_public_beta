@@ -1350,7 +1350,7 @@
     <header id="header">
       <div class="header-row" id="headerRow1">
         <div class="logo">◈ GPS TRACKER</div>
-        <h1>ver.5.2</h1>
+        <h1>ver.5.3</h1>
         <div class="header-group" id="trackGroup">
           <label class="header-btn" id="trackBtn" for="folderInput"
             title="GPXを含むZIP、配布データCSV（日付・端末・GPS列）、ITM（トレッキングマップ）、JSON（ロガー）ファイルを読み込みます。複数選択・追加読込に対応">🗜 GPXデータを開く</label>
@@ -1399,7 +1399,9 @@
           title="町丁目単位の充足率ヒートマップの表示/非表示を切り替えます">📊 充足率ヒートマップ</button>
         <button class="header-btn secondary" id="saveBtn" onclick="openSaveModal()" title="現在の表示内容をブラウザに保存します" style="margin-left:auto">保存</button>
         <button class="header-btn secondary" id="loadBtn" onclick="openLoadModal()" title="保存した内容を呼び出します">再開</button>
-        <a class="header-btn secondary" href="マニュアル.pdf" target="_blank" rel="noopener" style="text-decoration:none"
+        <button class="header-btn secondary active" id="speedShadeBtn" onclick="toggleSpeedShade()" style="margin-left:16px"
+          title="軌跡の移動速度による濃淡（8段階）のON/OFFを切り替えます。OFFの場合はすべて最も濃い色で表示します">軌跡濃淡ON</button>
+        <a class="header-btn secondary" href="マニュアル.pdf" target="_blank" rel="noopener" style="text-decoration:none;margin-left:16px"
           title="マニュアルPDFを別タブで開きます">📄 操作マニュアル</a>
       </div>
     </header>
@@ -1573,8 +1575,18 @@
     function speedToBucket(kmh) {
       return Math.min(N_BUCKETS - 1, Math.floor(kmh / MAX_SPEED * N_BUCKETS));
     }
+    let speedShadeEnabled = true; // false のとき全バケットを最も濃い色で表示
     function bucketToOpacity(b) {
+      if (!speedShadeEnabled) b = 0;
       return 0.9 - (b / (N_BUCKETS - 1)) * 0.78;
+    }
+    function toggleSpeedShade(force) {
+      speedShadeEnabled = typeof force === 'boolean' ? force : !speedShadeEnabled;
+      const btn = document.getElementById('speedShadeBtn');
+      btn.classList.toggle('active', speedShadeEnabled);
+      btn.textContent = speedShadeEnabled ? '軌跡濃淡ON' : '軌跡濃淡OFF';
+      Object.values(speedPolylines).forEach(polys =>
+        polys.forEach((p, b) => p.setStyle({ opacity: bucketToOpacity(b) })));
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -5142,7 +5154,7 @@
         id: slotId(namespace, name),
         namespace, name,
         savedAt: Date.now(),
-        mapView: { lat: map.getCenter().lat, lng: map.getCenter().lng, zoom: map.getZoom(), aerialMode },
+        mapView: { lat: map.getCenter().lat, lng: map.getCenter().lng, zoom: map.getZoom(), aerialMode, speedShade: speedShadeEnabled },
         ui: {
           sidebarW: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')) || 400,
           cityPaneH: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--city-pane-h')) || 320,
@@ -5350,6 +5362,7 @@
         document.getElementById('rateHeatmapToggleBtn').classList.toggle('active', rateHeatmapVisible);
 
         if (record.mapView.aerialMode !== aerialMode) toggleAerial();
+        toggleSpeedShade(record.mapView.speedShade !== false); // 旧保存データ(未定義)は濃淡あり
 
         await yieldToUI();
         await computeVisitEstimates();
